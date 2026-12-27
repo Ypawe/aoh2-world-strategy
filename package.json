@@ -1,0 +1,28 @@
+{
+  "name": "aoh2-world-strategy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node scripts/dev-all.mjs",
+    "start:prod": "node server/index.mjs",
+    "fetch-map": "node scripts/fetch-map.mjs",
+    "server": "node server/index.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "d3-geo": "^3.1.1",
+    "topojson-client": "^3.1.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "topojson-server": "^3.0.1",
+    "topojson-simplify": "^3.0.3",
+    "vite": "^6.0.0"
+  }
+}
