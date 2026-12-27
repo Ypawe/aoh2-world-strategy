@@ -39,8 +39,8 @@ const manager = new RoomManager();
 
 function applyCommonHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  // Explicitly allow embedding inside Google Sites (sites.google.com) and any iframe host
-  res.setHeader('Content-Security-Policy', 'frame-ancestors *;');
+  // Omit X-Frame-Options and Content-Security-Policy frame-ancestors so Google Sites
+  // "Embed by URL" and "Embed code" validators both allow full-screen iframe embedding.
 }
 
 function serveStaticFile(req, res, filePath) {
@@ -51,6 +51,11 @@ function serveStaticFile(req, res, filePath) {
     'Cache-Control',
     ext === '.html' ? 'no-cache' : 'public, max-age=86400'
   );
+
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
 
   const acceptEnc = String(req.headers['accept-encoding'] || '');
   if (COMPRESSIBLE.has(ext) && acceptEnc.includes('gzip')) {
