@@ -442,10 +442,11 @@ export class MapCanvasRenderer {
       return `rgb(${r},${g},${b})`;
     }
     if (this.mapMode === 'population') {
-      const t = Math.min(1, prov.population / 190000);
-      const r = Math.round(52 + t * 185);
-      const g = Math.round(68 + (1 - Math.abs(t - 0.5) * 2) * 95);
-      const b = Math.round(78 - t * 45);
+      // Logarithmic heatmap (50k -> 80M+) so both European cities and Asian mega-provinces show clear contrast
+      const t = Math.max(0, Math.min(1, Math.log10(Math.max(50000, prov.population) / 50000) / 3.2));
+      const r = Math.round(48 + t * 195);
+      const g = Math.round(72 + (1 - Math.abs(t - 0.45) * 1.9) * 95);
+      const b = Math.round(82 - t * 50);
       return `rgb(${r},${g},${b})`;
     }
     if (this.mapMode === 'diplomacy') {

@@ -54,7 +54,7 @@ export function createInitialGameState(mapData, scenarioId = 'modern_2026', play
 
     const isCapital = Boolean(p.isCapital);
     const isMajor = Boolean(p.isMajor || isCapital);
-    const population = Math.max(9500, Math.round(p.basePop || 45000));
+    const population = Math.max(20000, Math.round(p.basePop || 650000));
     const economy = Math.max(2800, Math.round(p.baseEco || 12000));
 
     const prov = {
@@ -155,7 +155,7 @@ export function createInitialGameState(mapData, scenarioId = 'modern_2026', play
     nation.dp = nation.maxDp;
 
     // Distribute realistic national standing army to capital + major cities + key border cities
-    const totalStartArmy = Math.round((850 + totalPop * 0.0042 + totalEco * 0.0038) * armyMult);
+    const totalStartArmy = Math.round((900 + totalPop * 0.00024 + totalEco * 0.008) * armyMult);
     const capProv = provinces[nation.capitalId];
     if (capProv) {
       const capShare = owned.length <= 2 ? 0.72 : 0.28;
@@ -364,7 +364,7 @@ export function computeNationEconomyPreview(state, nationId) {
     const workshopMult = 1 + (p.buildings.workshop || 0) * 0.18;
     const occPenalty = p.ownerId === nationId ? 1.0 : 0.4;
 
-    taxBase += p.population * 0.0022 * stabFactor * happyFactor * occPenalty;
+    taxBase += p.population * 0.000088 * stabFactor * happyFactor * occPenalty;
     prodBase += p.economy * 0.0056 * workshopMult * stabFactor * occPenalty;
     totalArmy += p.army;
     totalArmory += p.buildings.armory || 0;

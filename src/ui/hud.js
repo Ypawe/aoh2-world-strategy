@@ -41,6 +41,14 @@ function fmt(n) {
   return Math.round(n || 0).toLocaleString('tr-TR');
 }
 
+function fmtCompactPop(n) {
+  const v = Math.round(n || 0);
+  if (v >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(2).replace('.', ',')} Mr`;
+  if (v >= 10_000_000) return `${(v / 1_000_000).toFixed(1).replace('.', ',')} Mn`;
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2).replace('.', ',')} Mn`;
+  return v.toLocaleString('tr-TR');
+}
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -321,7 +329,7 @@ export class GameHUD {
             <div style="font-family:var(--font-display);font-size:17px;font-weight:700;color:var(--gold-bright)">${escapeHtml(picked.name)}</div>
             <div style="font-size:11px;color:var(--text-muted)">${escapeHtml(picked.government)} • ${stats.provincesCount} Eyalet</div>
             <div style="font-size:11.5px;margin-top:4px;color:var(--text-main)">
-              👥 ${fmt(stats.population)} &nbsp;•&nbsp; 🏭 ${fmt(stats.economy)} &nbsp;•&nbsp; ⚔️ ${fmt(stats.army)}
+              👥 ${fmtCompactPop(stats.population)} &nbsp;•&nbsp; 🏭 ${fmt(stats.economy)} &nbsp;•&nbsp; ⚔️ ${fmt(stats.army)}
             </div>
           </div>
         </div>
@@ -1186,7 +1194,7 @@ export class GameHUD {
                       </div>
                     </div>
                     <div style="text-align:right;font-size:10.5px;flex-shrink:0">
-                      <div style="color:var(--gold-bright);font-weight:700">👥 ${fmt(p.population)}</div>
+                      <div style="color:var(--gold-bright);font-weight:700">👥 ${fmtCompactPop(p.population)}</div>
                       <div style="color:var(--text-muted)">⚔️ ${fmt(p.army)}</div>
                     </div>
                   </div>`;
@@ -1349,7 +1357,7 @@ export class GameHUD {
       .filter((n) => n.alive)
       .map((n) => {
         const s = getNationStats(state, n.id);
-        const score = Math.round(s.economy / 500 + s.population / 2500 + s.army / 40 + s.provincesCount * 8);
+        const score = Math.round(s.economy / 500 + s.population / 65000 + s.army / 40 + s.provincesCount * 8);
         return { nation: n, stats: s, score };
       })
       .sort((a, b) => b.score - a.score);
@@ -1370,7 +1378,7 @@ export class GameHUD {
                   <span class="flag-sm"><img src="${getFlagDataUrl(r.nation.id)}" alt="" /></span>
                   <div>
                     <div style="font-weight:700">${escapeHtml(r.nation.name)}</div>
-                    <div style="font-size:10.5px;color:var(--text-muted)">${r.stats.provincesCount} eyalet • ⚔️ ${fmt(r.stats.army)} • 👥 ${fmt(r.stats.population)}</div>
+                    <div style="font-size:10.5px;color:var(--text-muted)">${r.stats.provincesCount} eyalet • ⚔️ ${fmt(r.stats.army)} • 👥 ${fmtCompactPop(r.stats.population)}</div>
                   </div>
                 </div>
                 <div style="font-weight:800;color:var(--gold-bright)">${fmt(r.score)}</div>

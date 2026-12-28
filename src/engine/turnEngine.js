@@ -34,7 +34,8 @@ export function getMaxRecruitable(state, nationId, provId) {
   const p = state.provinces[provId];
   if (!nation || !p || p.controllerId !== nationId) return 0;
   const unitCost = getRecruitUnitCost(state, provId);
-  const byPop = Math.floor(p.population * 0.22);
+  // Up to 2.5% of a province's real population can be mobilized per turn (still gated by Treasury)
+  const byPop = Math.floor(p.population * 0.025);
   const byGold = Math.floor(Math.max(0, nation.treasury) / unitCost);
   return Math.max(0, Math.min(byPop, byGold));
 }
@@ -488,9 +489,9 @@ function tickEconomyAndWorld(state) {
       p.stability = Math.max(25, p.stability - 2);
     }
 
-    // Population growth
+    // Realistic monthly demographic growth (~1.1% - 2.4% per year boosted by farms & happiness)
     const popRate =
-      0.0042 *
+      0.0012 *
       terrain.popGrowthMod *
       farmMult *
       (1 + ctrl.techBonus.popGrowth * 0.08) *

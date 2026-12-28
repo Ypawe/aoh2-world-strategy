@@ -190,7 +190,7 @@ export function getProvinceWarCost(prov, occupierId, ownerTotalProvs = 15) {
   // Scale star cost relative to nation's administrative granularity so 81-province Turkey
   // and 16-state Germany both have balanced peace treaties!
   const scaleFactor = Math.max(0.28, Math.min(1.6, 14 / Math.max(4, ownerTotalProvs)));
-  let base = (4 + prov.economy / 8500 + prov.population / 42000) * scaleFactor;
+  let base = (4 + prov.economy / 8500 + Math.min(18, prov.population / 1200000)) * scaleFactor;
   if (prov.isCapital) base += Math.max(4, Math.round(8 * scaleFactor));
   let cost = Math.round(base);
   // Occupied provinces cost 35% fewer stars, making conquest during war directly rewarding

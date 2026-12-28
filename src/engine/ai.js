@@ -193,8 +193,10 @@ export function runAIPlanning(state) {
       }
     }
 
-    // 7. Recruit armies
-    const desiredArmy = inWar ? Math.round(stats.population * 0.025) : Math.round(stats.population * 0.01);
+    // 7. Recruit armies (calibrated for realistic 2026 national populations)
+    const desiredArmy = inWar
+      ? Math.round(stats.population * 0.0011 + stats.economy * 0.015)
+      : Math.round(stats.population * 0.00042 + stats.economy * 0.008);
     const recruitTargets = enemyBorderProvs.length ? enemyBorderProvs : borderProvs.length ? borderProvs : ownedProvs;
 
     if (stats.army < desiredArmy && nation.treasury > 260 && nation.mp >= 0.5) {
@@ -204,9 +206,9 @@ export function runAIPlanning(state) {
         if (recruitOps >= (inWar ? 3 : 1)) break;
         if (nation.treasury < 220 || nation.mp < 0.5) break;
         const unitCost = Math.max(0.28, 0.48 * (1 - (p.buildings.armory || 0) * 0.1));
-        const maxByPop = Math.floor(p.population * 0.09);
+        const maxByPop = Math.floor(p.population * 0.015);
         const maxByGold = Math.floor((nation.treasury * (inWar ? 0.45 : 0.22)) / unitCost);
-        const count = Math.min(maxByPop, maxByGold, inWar ? 2600 : 900);
+        const count = Math.min(maxByPop, maxByGold, inWar ? 6500 : 2200);
         if (count >= 120) {
           const cost = Math.round(count * unitCost);
           nation.treasury -= cost;
