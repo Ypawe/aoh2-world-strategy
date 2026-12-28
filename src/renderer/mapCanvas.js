@@ -7,6 +7,7 @@
 
 import { geoEquirectangular, geoPath } from 'd3-geo';
 import * as topojson from 'topojson-client';
+import { getProvinceClimate } from '../data/climates.js';
 import { getTerrain } from '../data/terrains.js';
 import { getFlagImage } from '../data/nations.js';
 import { areAllied, areAtWar, getRelationRecord } from '../engine/diplomacy.js';
@@ -433,6 +434,9 @@ export class MapCanvasRenderer {
     const owner = state.nations[prov.ownerId];
     if (this.mapMode === 'terrain') {
       return getTerrain(prov.terrain).color;
+    }
+    if (this.mapMode === 'climate') {
+      return getProvinceClimate(prov).color;
     }
     if (this.mapMode === 'economy') {
       const t = Math.min(1, prov.economy / 55000);

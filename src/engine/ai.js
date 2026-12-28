@@ -1,6 +1,7 @@
 // Optimized O(P) Autonomous AI Decision Engine (scales effortlessly to 137+ nations & 2,600+ provinces)
 
 import { BUILDINGS, getBuildingCost } from '../data/buildings.js';
+import { evaluateConquestDifficulty } from '../data/climates.js';
 import { getTerrain } from '../data/terrains.js';
 import {
   areAtWar,
@@ -252,10 +253,11 @@ export function runAIPlanning(state) {
         for (const nid of p.allNeighbors) {
           const target = state.provinces[nid];
           if (!target || !areAtWar(state, nation.id, target.controllerId)) continue;
-          const terrain = getTerrain(target.terrain);
-          const defMult = 1 + terrain.defenseBonus + (target.buildings.fort || 0) * 0.2 + (target.isCapital ? 0.12 : 0);
+          const envDiff = evaluateConquestDifficulty(state, nation.id, target);
+          const defMult = 1 + envDiff.defenderTotalBonus;
+          const effectiveAtt = avail * envDiff.attackerEnvMult;
           const effectiveDef = target.army * defMult;
-          const ratio = avail / Math.max(120, effectiveDef);
+          const ratio = effectiveAtt / Math.max(120, effectiveDef);
           if (ratio < 0.92) continue;
           const priority = ratio * 2 + (target.ownerId === nation.id ? 2.5 : 0) + (target.isCapital ? 2.0 : 0);
           if (priority > bestScore) {

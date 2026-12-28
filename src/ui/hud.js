@@ -2,6 +2,7 @@
 // Interactive Tutorial Overlay, Peace Treaties, City Search, and AoH2 Controls.
 
 import { BUILDING_LIST, BUILDINGS, getBuildingCost } from '../data/buildings.js';
+import { evaluateConquestDifficulty, getProvinceClimate, getSeasonInfo } from '../data/climates.js';
 import { getFlagDataUrl, SCENARIOS } from '../data/nations.js';
 import { getTerrain } from '../data/terrains.js';
 import {
@@ -125,6 +126,7 @@ export class GameHUD {
     const owner = state.nations[p.ownerId];
     const ctrl = state.nations[p.controllerId];
     const terrain = getTerrain(p.terrain);
+    const climate = getProvinceClimate(p);
     const claimedBy = this.ctrl.mpRoom?.players?.find((pl) => pl.nationId === p.ownerId);
 
     const occupiedLine =
@@ -134,6 +136,11 @@ export class GameHUD {
     const humanLine = claimedBy
       ? `<div style="color:#7ef0ae;font-weight:700">👤 Oyuncu: ${escapeHtml(claimedBy.nickname)}${claimedBy.online ? '' : ' (🤖 Bot Savunması)'}</div>`
       : '';
+    let diffLine = '';
+    if ((state.phase === 'planning' || state.phase === 'resolving') && p.controllerId !== state.playerNationId) {
+      const diff = evaluateConquestDifficulty(state, state.playerNationId, p);
+      diffLine = `<div style="color:${diff.tier.color};font-weight:700">🎯 Fetih Zorluğu: ${diff.tier.label}${diff.totalEnvPenaltyPct > 0 ? ` (İklim/Bölge -%${diff.totalEnvPenaltyPct})` : ''}</div>`;
+    }
     const armyLine =
       state.phase === 'planning' || state.phase === 'resolving'
         ? `<div style="color:#ffd980">Ordu: ${fmt(p.army)} • Nüfus: ${fmt(p.population)} • Eko: ${fmt(p.economy)}</div>`
@@ -143,7 +150,8 @@ export class GameHUD {
       <div style="font-weight:700;color:#f7d683">${p.isCapital ? '★ ' : ''}${escapeHtml(p.name)} <span style="color:#9aa7bc;font-weight:500">(${escapeHtml(owner?.name || p.ownerId)})</span></div>
       ${humanLine}
       ${occupiedLine}
-      <div>${terrain.icon} ${terrain.name} (Savunma +%${Math.round(terrain.defenseBonus * 100)})</div>
+      <div>${terrain.icon} ${terrain.name} (+%${Math.round(terrain.defenseBonus * 100)}) • ${climate.icon} ${climate.shortName}</div>
+      ${diffLine}
       ${armyLine}
     `;
     const pad = 14;
@@ -651,9 +659,9 @@ export class GameHUD {
             📖 Rehber
           </button>
 
-          <div class="date-chip">
-            <div class="date-main">${formatGameDate(state)}</div>
-            <div class="date-sub">Tur ${state.turn}</div>
+          <div class="date-chip" title="Mevsim, iklim uyumsuzluğu ve fetih zorluğunu etkiler">
+            <div class="date-main">${getSeasonInfo(state.month, state.provinces[nation.capitalId]?.lat ?? 40).icon} ${formatGameDate(state)}</div>
+            <div class="date-sub">Tur ${state.turn} • ${getSeasonInfo(state.month, state.provinces[nation.capitalId]?.lat ?? 40).name}</div>
           </div>
 
           ${turnBtnHtml}
@@ -754,6 +762,7 @@ export class GameHUD {
     const modes = [
       { id: 'political', label: 'Siyasi' },
       { id: 'terrain', label: 'Arazi' },
+      { id: 'climate', label: 'İklim' },
       { id: 'diplomacy', label: 'Diplomasi' },
       { id: 'economy', label: 'Ekonomi' },
       { id: 'population', label: 'Nüfus' },
@@ -847,11 +856,16 @@ export class GameHUD {
     const owner = state.nations[prov.ownerId];
     const ctrl = state.nations[prov.controllerId];
     const terrain = getTerrain(prov.terrain);
+    const climate = getProvinceClimate(prov);
     const isMine = prov.controllerId === nation.id;
     const isOccupied = prov.controllerId !== prov.ownerId;
-    const fortBonus = (prov.buildings.fort || 0) * 20;
-    const totalDefPct = Math.round(terrain.defenseBonus * 100) + fortBonus + (prov.isCapital ? 12 : 0);
+    const diff = evaluateConquestDifficulty(state, nation.id, prov);
+    const totalDefPct = diff.defenderTotalBonusPct;
     const reserved = isMine ? getReservedTroops(state, prov.id) : 0;
+
+    const climateTooltip = isMine
+      ? `İklim Bölgesi: ${climate.name} • Düşman saldırılarına karşı savunma bonusu +%${totalDefPct}`
+      : `İklim Uyumsuzluğu (${diff.attackerClimate.shortName} → ${climate.shortName}): -%${diff.climatePenaltyPct}${diff.seasonalPenaltyPct > 0 ? ` | ${diff.seasonalLabel}: -%${diff.seasonalPenaltyPct}` : ''}${diff.logisticsPenaltyPct > 0 ? ` | İkmal Uzaklığı: -%${diff.logisticsPenaltyPct}` : ''}`;
 
     const bldgTags = BUILDING_LIST.filter((b) => (prov.buildings[b.id] || 0) > 0)
       .map((b) => `<span class="bldg-tag" title="${b.name} Seviye ${prov.buildings[b.id]}">${b.icon} ${prov.buildings[b.id]}</span>`)
@@ -905,9 +919,19 @@ export class GameHUD {
               <span>${escapeHtml(owner?.name || prov.ownerId)}</span>
               ${isOccupied ? `<span style="color:#ff8c8c;font-weight:700">• İşgal: ${escapeHtml(ctrl?.name)}</span>` : ''}
             </div>
-            <div class="terrain-chip" title="${escapeHtml(terrain.description)}">
-              <span>${terrain.icon} ${terrain.name}</span>
-              <span class="terrain-bonus">Savunma +%${totalDefPct}</span>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:2px">
+              <div class="terrain-chip" style="margin-top:0" title="${escapeHtml(terrain.description)}">
+                <span>${terrain.icon} ${terrain.name}</span>
+                <span class="terrain-bonus">+%${totalDefPct}</span>
+              </div>
+              <div class="terrain-chip" style="margin-top:0" title="${escapeHtml(climateTooltip)}">
+                <span>${climate.icon} ${climate.shortName}</span>
+                ${
+                  !isMine
+                    ? `<span style="color:${diff.tier.color};font-weight:800">• ${diff.tier.label}${diff.totalEnvPenaltyPct > 0 ? ` (-%${diff.totalEnvPenaltyPct})` : ''}</span>`
+                    : ''
+                }
+              </div>
             </div>
             ${bldgTags ? `<div class="prov-buildings-strip">${bldgTags}</div>` : ''}
           </div>
@@ -999,6 +1023,7 @@ export class GameHUD {
       const terrain = getTerrain(to.terrain);
       const targetNation = state.nations[to.controllerId];
       const isAttack = to.controllerId !== nation.id;
+      const envDiff = isAttack ? evaluateConquestDifficulty(state, nation.id, to) : null;
 
       return `
         <div class="action-popover">
@@ -1014,10 +1039,26 @@ export class GameHUD {
               : ''
           }
           <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px">
-            Hedef Arazi: <b>${terrain.icon} ${terrain.name} (+%${Math.round(terrain.defenseBonus * 100)} Savunma)</b>
+            Hedef Arazi: <b>${terrain.icon} ${terrain.name} (+%${isAttack ? envDiff.defenderTotalBonusPct : Math.round(terrain.defenseBonus * 100)} Savunma)</b>
             ${isAttack ? ` • Düşman Garnizonu: <b style="color:#ff9494">${fmt(to.army)}</b>` : ''}
             ${isSea ? ' • ⚓ Deniz Geçişi' : ''}
           </div>
+          ${
+            isAttack && envDiff
+              ? `<div style="padding:7px 10px;border-radius:7px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);margin-bottom:9px;font-size:11.5px;display:flex;flex-direction:column;gap:3px">
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span>${envDiff.targetClimate.icon} Bölge İklimi: <b>${envDiff.targetClimate.name}</b> (${envDiff.season.icon} ${envDiff.season.name})</span>
+                    <span style="font-weight:800;color:${envDiff.tier.color}">Fetih: ${envDiff.tier.label}</span>
+                  </div>
+                  <div style="font-size:10.5px;color:var(--text-muted)">
+                    ${envDiff.climatePenaltyPct > 0 ? `İklim Şoku (${envDiff.attackerClimate.icon}→${envDiff.targetClimate.icon}): <b style="color:#ff9494">-%${envDiff.climatePenaltyPct}</b>` : `İklim Uyumu: <b style="color:var(--green)">Tam Uyum</b>`}
+                    ${envDiff.seasonalPenaltyPct > 0 ? ` • ${envDiff.seasonalLabel}: <b style="color:#ff9494">-%${envDiff.seasonalPenaltyPct}</b>` : ''}
+                    ${envDiff.logisticsPenaltyPct > 0 ? ` • İkmal Uzaklığı: <b style="color:#ffd080">-%${envDiff.logisticsPenaltyPct}</b>` : ''}
+                    ${envDiff.popResistancePct > 0 ? ` • Büyük Şehir Direnişi: <b style="color:#ffd080">+%${envDiff.popResistancePct} Savunma</b>` : ''}
+                  </div>
+                </div>`
+              : ''
+          }
           <div class="slider-top" style="margin-bottom:6px">
             <span>Gönderilecek Birlik</span>
             <span class="slider-val" id="pop-move-val">${fmt(count)} / ${fmt(avail)} asker</span>

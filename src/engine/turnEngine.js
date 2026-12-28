@@ -3,6 +3,7 @@
 // Phase 2 (Resolution): Simultaneous movement & terrain-bonus combat, occupation, economy/pop/tech tick
 
 import { BUILDINGS, getBuildingCost } from '../data/buildings.js';
+import { evaluateConquestDifficulty } from '../data/climates.js';
 import { getTerrain } from '../data/terrains.js';
 import { addEventLog, areAtWar, declareWar, getRelationRecord } from './diplomacy.js';
 import { computeNationEconomyPreview, computeNationMaxDp, computeNationMaxMp } from './gameState.js';
@@ -311,15 +312,14 @@ export function resolveTurn(state) {
       }
 
       const terrain = getTerrain(dest.terrain);
-      const fortBonus = (dest.buildings.fort || 0) * 0.2;
-      const capitalBonus = dest.isCapital ? 0.12 : 0;
-      const totalDefBonus = terrain.defenseBonus + fortBonus + capitalBonus;
+      const envDiff = evaluateConquestDifficulty(state, attackerId, dest);
 
       const attMod =
         (1 + attacker.techLevel * 0.28 + attacker.techBonus.attack * 0.06) *
+        envDiff.attackerEnvMult *
         (0.92 + Math.random() * 0.16);
       const defMod =
-        (1 + (defender?.techLevel || 0.4) * 0.28 + (defender?.techBonus.defense || 0) * 0.06 + totalDefBonus) *
+        (1 + (defender?.techLevel || 0.4) * 0.28 + (defender?.techBonus.defense || 0) * 0.06 + envDiff.defenderTotalBonus) *
         (0.92 + Math.random() * 0.16);
 
       const attPower = attTroops * attMod;
@@ -369,16 +369,19 @@ export function resolveTurn(state) {
         winnerId,
         captured,
         terrainName: terrain.name,
-        defenseBonusPct: Math.round(totalDefBonus * 100),
+        defenseBonusPct: envDiff.defenderTotalBonusPct,
+        envPenaltyPct: envDiff.totalEnvPenaltyPct,
+        climateName: envDiff.targetClimate.shortName,
       };
       battles.push(report);
 
       if (attackerId === state.playerNationId || curDefId === state.playerNationId) {
         const winName = state.nations[winnerId]?.name || winnerId;
+        const envTxt = report.envPenaltyPct > 0 ? `, ${envDiff.targetClimate.icon} İklim/Bölge -%${report.envPenaltyPct}` : '';
         addEventLog(
           state,
           'battle',
-          `${dest.name} Muharebesi (${terrain.name} +%${report.defenseBonusPct}): ${winName} kazandı! (Saldıran -${report.attackerLosses.toLocaleString('tr-TR')}, Savunan -${report.defenderLosses.toLocaleString('tr-TR')})`,
+          `${dest.name} Muharebesi (${terrain.name} +%${report.defenseBonusPct}${envTxt}): ${winName} kazandı! (Saldıran -${report.attackerLosses.toLocaleString('tr-TR')}, Savunan -${report.defenderLosses.toLocaleString('tr-TR')})`,
           captured ? '⚔️' : '🛡️'
         );
       }
