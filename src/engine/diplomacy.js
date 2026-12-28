@@ -387,6 +387,13 @@ export function executePeaceTreaty(state, winnerId, loserId, demandedProvIds = [
   if (loserProvs.length === 0) {
     loser.alive = false;
     loser.capitalId = -1;
+    // Release any third-party provinces previously occupied by the eliminated nation back to their owners
+    for (const p of state.provinces) {
+      if (p.controllerId === loserId && p.ownerId !== loserId) {
+        p.controllerId = p.ownerId;
+        p.army = 0;
+      }
+    }
     // Clear all other wars of eliminated nation
     for (const d of Object.values(state.diplomacy)) {
       if (d.a === loserId || d.b === loserId) {

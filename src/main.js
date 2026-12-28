@@ -24,6 +24,7 @@ import { MapCanvasRenderer } from './renderer/mapCanvas.js';
 import { GameHUD } from './ui/hud.js';
 import { MultiplayerClient, applyServerSnapshot } from './net/mpClient.js';
 import { TutorialManager } from './ui/tutorial.js';
+import { planGrandMarshalTurn } from './engine/grandMarshal.js';
 
 class AoH2Controller {
   constructor() {
@@ -34,6 +35,9 @@ class AoH2Controller {
     this.mpSelf = null;
     this.publicRooms = [];
     this.unreadChat = 0;
+    this.autoConquestActive = false;
+    this.autoConquestTimer = null;
+    this.victoryBannerDismissed = false;
 
     this.canvas = document.getElementById('map-canvas');
     this.uiRoot = document.getElementById('ui-root');
@@ -196,6 +200,8 @@ class AoH2Controller {
   }
 
   startGame(withTutorial = false) {
+    this.stopAutoConquest();
+    this.victoryBannerDismissed = false;
     this.isMultiplayer = false;
     this.mpRoom = null;
     this.mpSelf = null;
@@ -389,8 +395,65 @@ class AoH2Controller {
     this.renderer.peaceMode = peaceMode;
   }
 
+  toggleAutoConquest() {
+    if (this.isMultiplayer || !this.state || this.state.phase !== 'planning') return;
+    if (this.autoConquestActive) {
+      this.stopAutoConquest();
+    } else {
+      this.autoConquestActive = true;
+      this.hud.activePopover = null;
+      this.hud.exitMoveMode();
+      this.renderer.fitTheater();
+      this.hud.render();
+      this.hud.toast('🤖 Genelkurmay Otomatik Fetih başladı! Gerçek kurallarla dünya fethi yürütülüyor...', 'success');
+      this.runAutoConquestStep();
+    }
+  }
+
+  stopAutoConquest() {
+    this.autoConquestActive = false;
+    if (this.autoConquestTimer) {
+      clearTimeout(this.autoConquestTimer);
+      this.autoConquestTimer = null;
+    }
+    if (this.state && this.state.phase === 'planning') this.hud.render();
+  }
+
+  runAutoConquestStep() {
+    if (!this.autoConquestActive || !this.state || this.state.phase !== 'planning') return;
+    const myId = this.state.playerNationId;
+    if (!this.state.nations[myId]?.alive) {
+      this.stopAutoConquest();
+      return;
+    }
+
+    // Run 2 legitimate turns per UI frame tick so the live map smoothly animates rapid continental conquest!
+    for (let i = 0; i < 2; i++) {
+      const check = planGrandMarshalTurn(this.state, myId);
+      if (check.conqueredAll) {
+        this.stopAutoConquest();
+        this.victoryBannerDismissed = false;
+        this.hud.render();
+        this.hud.toast(`👑 ZAFER! ${this.state.nations[myId].name} TÜM DÜNYAYI FETHETTİ!`, 'success');
+        return;
+      }
+      resolveTurn(this.state);
+      if (this.state.provinces.every((p) => p.ownerId === myId)) {
+        this.stopAutoConquest();
+        this.victoryBannerDismissed = false;
+        this.hud.render();
+        this.hud.toast(`👑 ZAFER! ${this.state.nations[myId].name} TÜM DÜNYAYI FETHETTİ!`, 'success');
+        return;
+      }
+    }
+
+    this.hud.render();
+    this.autoConquestTimer = setTimeout(() => this.runAutoConquestStep(), 75);
+  }
+
   nextTurn() {
     if (!this.state || this.state.phase !== 'planning') return;
+    if (this.autoConquestActive) this.stopAutoConquest();
 
     if (this.isMultiplayer) {
       const nextReady = !Boolean(this.mpSelf?.ready);

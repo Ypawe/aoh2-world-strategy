@@ -295,6 +295,8 @@ export class GameHUD {
       ${this.renderBudgetPanel(state, nation, fin)}
       ${this.renderTopRightStack(state, nation)}
       ${this.moveSourceId !== null ? this.renderMoveModeBanner(state) : ''}
+      ${this.ctrl.autoConquestActive ? this.renderAutoConquestBanner(state, nation) : ''}
+      ${this.renderWorldVictoryModal(state, nation)}
       ${this.activeDrawer ? this.renderSideDrawer(state, nation) : ''}
       ${this.peaceModal ? this.renderPeaceModal(state) : ''}
       ${this.activePopover ? this.renderActionPopover(state, nation) : ''}
@@ -655,6 +657,13 @@ export class GameHUD {
           <button class="btn ${this.activeDrawer === 'log' ? 'active' : ''}" data-open-drawer="log">
             📜 Günlük
           </button>
+          ${
+            !isMP
+              ? `<button class="btn ${this.ctrl.autoConquestActive ? 'btn-danger' : ''}" id="btn-auto-conquest" title="Genelkurmay AI komutanı gerçek kurallarla ülkeniz adına otomatik fetih yürütür">
+                  ${this.ctrl.autoConquestActive ? '⏸ Durdur' : '🤖 Oto Fetih'}
+                </button>`
+              : ''
+          }
           <button class="btn ${this.ctrl.tutorial.active ? 'active' : ''}" id="btn-toggle-tutorial" title="Adım adım öğretici rehber">
             📖 Rehber
           </button>
@@ -844,6 +853,42 @@ export class GameHUD {
       <div class="move-mode-banner">
         <span>🚩 <b>${escapeHtml(src?.name || '')}</b> ordusunu taşımak için parlak komşu eyalete tıklayın (Yeşil: Dost • Kırmızı: Savaş • Sarı: Savaş İlan Et)</span>
         <button class="btn btn-sm btn-danger" id="btn-cancel-move-mode">İptal (Esc)</button>
+      </div>
+    `;
+  }
+
+  renderAutoConquestBanner(state, nation) {
+    const owned = state.provinces.filter((p) => p.ownerId === nation.id).length;
+    const alive = Object.values(state.nations).filter((n) => n.alive).length;
+    const pct = ((owned / Math.max(1, state.provinces.length)) * 100).toFixed(1);
+    return `
+      <div class="move-mode-banner" style="border-color:var(--gold-bright);background:rgba(24,20,10,0.95);color:#ffeaa8">
+        <span>🤖 <b>${escapeHtml(nation.name)} Genelkurmay Seferi</b> • ${fmt(owned)} / ${fmt(state.provinces.length)} Eyalet (%${pct}) • Kalan Devlet: ${alive}</span>
+        <button class="btn btn-sm btn-danger" id="btn-stop-auto">⏸ Durdur</button>
+      </div>
+    `;
+  }
+
+  renderWorldVictoryModal(state, nation) {
+    if (this.ctrl.victoryBannerDismissed) return '';
+    const owned = state.provinces.filter((p) => p.ownerId === nation.id).length;
+    if (owned < state.provinces.length) return '';
+    const stats = getNationStats(state, nation.id);
+    return `
+      <div class="action-popover" style="bottom:auto;top:92px;width:min(540px,calc(100vw - 28px));border:2px solid var(--gold-bright);text-align:center">
+        <div style="font-size:28px;margin-bottom:4px">👑</div>
+        <div style="font-family:var(--font-display);font-size:20px;font-weight:800;color:var(--gold-bright);letter-spacing:0.06em">
+          TÜM DÜNYA FETHEDİLDİ!
+        </div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0">
+          <div class="flag-box"><img src="${getFlagDataUrl(nation.id)}" alt="" /></div>
+          <span style="font-family:var(--font-display);font-size:18px;font-weight:700">${escapeHtml(nation.name)} Cihan İmparatorluğu</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--text-main);line-height:1.6;margin-bottom:12px">
+          <b>${formatGameDate(state)} (Tur ${state.turn})</b> itibarıyla 4 kıtadaki <b>${fmt(state.provinces.length)} / ${fmt(state.provinces.length)}</b> şehir ve 137 devletin tamamı fethedildi!<br/>
+          👥 Toplam Nüfus: <b>${fmtCompactPop(stats.population)}</b> • 🏭 Ekonomi: <b>${fmt(stats.economy)}</b> • ⚔️ Ordu: <b>${fmt(stats.army)}</b>
+        </div>
+        <button class="btn btn-gold" id="btn-dismiss-victory" style="padding:8px 20px">🗺️ İmparatorluk Haritasını İncele</button>
       </div>
     `;
   }
@@ -1652,6 +1697,14 @@ export class GameHUD {
   bindGameplayEvents() {
     const state = this.ctrl.state;
     const nation = state.nations[state.playerNationId];
+
+    // Auto Conquest & Victory modal
+    this.root.querySelector('#btn-auto-conquest')?.addEventListener('click', () => this.ctrl.toggleAutoConquest());
+    this.root.querySelector('#btn-stop-auto')?.addEventListener('click', () => this.ctrl.stopAutoConquest());
+    this.root.querySelector('#btn-dismiss-victory')?.addEventListener('click', () => {
+      this.ctrl.victoryBannerDismissed = true;
+      this.render();
+    });
 
     // Tutorial card events
     this.root.querySelector('#btn-toggle-tutorial')?.addEventListener('click', () => {
